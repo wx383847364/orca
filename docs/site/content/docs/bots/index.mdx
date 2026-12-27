@@ -87,6 +87,8 @@ When creating a group with bots on one computer, turn on **Create copies of the 
 
 Open **Manage members** and choose **Measure folder usage** to see the logical size of the group folder and its members' bot folders. The total covers folders that could be scanned on the group's host. It excludes other computers and provider chat storage.
 
+**Read token usage** displays actual tokens indexed by Orca's existing Codex and Claude usage tracking. It totals the group's original room and threads, including any historical seats the host can still identify. Each current member's row shows its group conversations. Personal chats, other computers' usage, and records missing from the supported providers' enabled usage index are not counted. Unavailable records are shown as unknown or partial.
+
 A bot group can include bots from this computer and paired computers. At least one bot must live on the computer hosting the group, and members must have distinct names. Mention a remote bot in the group to send it a question on its own computer; its answer appears under your post. Post from the hosting computer's Orca window. Phones and paired windows can read the group, but cannot post to a group with remote members. Images in the post do not reach remote members, and stopping the room does not stop their work. Update the paired computer if Orca asks you to before adding its bot. See [Remote Orca Server](/docs/remote-servers).
 
 An automation created from a group room can run in that room. Its member can mention other members in the room as it works; if that member leaves the room, the run is refused. See [Scheduled automations](/docs/cli/automations).

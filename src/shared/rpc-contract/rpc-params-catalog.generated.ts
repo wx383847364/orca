@@ -1596,6 +1596,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.groups.send': BotGroupSend,
   'bots.groups.stop': BotGroupStop,
   'bots.groups.storage': BotGroupDelete,
+  'bots.groups.tokens': BotGroupDelete,
   'bots.groups.turnRows': BotGroupTurnRows,
   'bots.groups.update': BotGroupUpdate,
   'bots.imessage.setup': BotIMessageSetup,

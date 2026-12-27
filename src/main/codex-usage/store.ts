@@ -146,6 +146,19 @@ export class CodexUsageStore extends UsageProviderStoreLifecycle<
     return buildRecentSessions(this.state, scope, range, limit)
   }
 
+  /** 按 Codex 会话 ID 查实际用量，读现有扫描结果并遵守用户的统计开关。 */
+  async getSessionTokenTotals(ids: readonly string[]): Promise<[string, number][]> {
+    const scan = await this.refresh(false)
+    if (!scan.enabled || scan.lastScanError) {
+      return []
+    }
+    const allowed = new Set(ids)
+    // 已去重的投影内含累计用量，缓存命中已经计入输入。
+    return this.state.sessions.flatMap((session) =>
+      allowed.has(session.sessionId) ? [[session.sessionId, session.totalTokens]] : []
+    )
+  }
+
   async getAutomationRunUsage(input: AutomationUsageInput): Promise<AutomationRunUsage> {
     await this.whenLoaded()
     return resolveCodexAutomationRunUsage(input, {

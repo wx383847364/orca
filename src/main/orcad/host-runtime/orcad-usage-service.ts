@@ -66,7 +66,9 @@ export function installOrcadUsageService(
   })
   provideHostUsageAnalytics(
     async (call) => (await start()).invoke(call.method, call.params, false),
-    () => userDataPath
+    () => userDataPath,
+    // 已授权的 Host 查询走内部接口，配对设备的公开调用权限保持原样。
+    async (method, ids) => (await start()).invoke(method, ids, true)
   )
   const automationClient = (provider: keyof OrcadUsageClients): AutomationUsageClient => ({
     getAutomationRunUsage: async (input) => {

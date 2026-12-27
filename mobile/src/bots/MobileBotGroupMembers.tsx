@@ -42,6 +42,7 @@ export function MobileBotGroupMembers({
   hostName,
   canCopyMembers = false,
   canReadStorage = false,
+  canReadTokens = false,
   onClose,
   onSaved
 }: {
@@ -53,6 +54,7 @@ export function MobileBotGroupMembers({
   hostName: string
   canCopyMembers?: boolean
   canReadStorage?: boolean
+  canReadTokens?: boolean
   onClose: () => void
   onSaved: (group: BotGroup) => void
 }) {
@@ -280,8 +282,14 @@ export function MobileBotGroupMembers({
           </SettingsNote>
         </View>
       ) : null}
-      {group && canReadStorage ? (
-        <MobileBotGroupStorage group={group} bots={bots} client={client} />
+      {group && (canReadStorage || canReadTokens) ? (
+        <MobileBotGroupStorage
+          group={group}
+          bots={bots}
+          client={client}
+          canReadStorage={canReadStorage}
+          canReadTokens={canReadTokens}
+        />
       ) : null}
       {missing ? <SettingsNote>{missing}</SettingsNote> : null}
       {defaultId && !selected.includes(defaultId) ? (

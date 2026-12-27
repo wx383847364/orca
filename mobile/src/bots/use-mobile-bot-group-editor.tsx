@@ -3,6 +3,7 @@ import type { HostInstance } from 'react-native'
 import {
   BOTS_GROUP_COPY_RUNTIME_CAPABILITY,
   BOTS_GROUP_STORAGE_RUNTIME_CAPABILITY,
+  BOTS_GROUP_TOKENS_RUNTIME_CAPABILITY,
   BOTS_GROUPS_RUNTIME_CAPABILITY
 } from '../../../src/shared/bot-runtime-capabilities'
 import type { BotGroup } from '../../../src/shared/bots/bot-group'
@@ -209,6 +210,10 @@ export function useMobileBotGroupEditor(controller: HostScreenController): Mobil
           canReadStorage={
             currentEditing.hostId === LOCAL_EXECUTION_HOST_ID &&
             hostCapabilities?.includes(BOTS_GROUP_STORAGE_RUNTIME_CAPABILITY) === true
+          }
+          canReadTokens={
+            currentEditing.hostId === LOCAL_EXECUTION_HOST_ID &&
+            hostCapabilities?.includes(BOTS_GROUP_TOKENS_RUNTIME_CAPABILITY) === true
           }
           canCopyMembers={
             currentEditing.hostId === LOCAL_EXECUTION_HOST_ID &&

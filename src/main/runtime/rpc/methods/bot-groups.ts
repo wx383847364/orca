@@ -138,6 +138,25 @@ export const BOT_GROUP_METHODS = [
     }
   }),
   defineMethod({
+    name: 'bots.groups.tokens',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: BotGroupId,
+    // 只允许读取所选群的用量，执行端自行解析真实会话 ID。
+    handler: async ({ groupId }, context) => {
+      assertBotGroupOwner(context)
+      context.runtime.bots.assertEnabled()
+      const groups = await botGroups(context.runtime)
+      const group = groups.store.get(groupId)
+      const [{ readBotGroupTokens }, { requireStructuredHost }] = await Promise.all([
+        import('../../../bots/bot-group-tokens'),
+        import('../../../bots/bot-chat-session')
+      ])
+      await requireStructuredHost(context.runtime)
+      return readBotGroupTokens(group, context.signal)
+    }
+  }),
+  defineMethod({
     name: 'bots.groups.turnRows',
     permission: 'workspace',
     share: 'not-shared',

@@ -57,6 +57,7 @@ export const MOBILE_BOT_RPC_METHODS = [
   'bots.groups.newThread',
   'bots.groups.read',
   'bots.groups.storage',
+  'bots.groups.tokens',
   'bots.groups.renameThread',
   'bots.groups.reorder',
   'bots.groups.send',

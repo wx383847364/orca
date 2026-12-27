@@ -164,6 +164,31 @@ export class ClaudeUsageStore extends UsageProviderStoreLifecycle<
     return buildRecentSessions(this.state, scope, range, limit)
   }
 
+  /** 按 Claude 会话 ID 查实际用量，沿用转录去重和缓存 token 的统计口径。 */
+  async getSessionTokenTotals(ids: readonly string[]): Promise<[string, number][]> {
+    const scan = await this.refresh(false)
+    if (!scan.enabled || scan.lastScanError) {
+      return []
+    }
+    const allowed = new Set(ids)
+    // Claude 的缓存命中和写入不包含在普通 input 字段，需要分别加上。
+    return this.state.sessions.flatMap((session) =>
+      allowed.has(session.sessionId)
+        ? [
+            [
+              session.sessionId,
+              totalClaudeTokens({
+                inputTokens: session.totalInputTokens,
+                outputTokens: session.totalOutputTokens,
+                cacheReadTokens: session.totalCacheReadTokens,
+                cacheWriteTokens: session.totalCacheWriteTokens
+              })
+            ]
+          ]
+        : []
+    )
+  }
+
   async getAutomationRunUsage(input: AutomationUsageInput): Promise<AutomationRunUsage> {
     await this.whenLoaded()
     return resolveAutomationRunUsage(

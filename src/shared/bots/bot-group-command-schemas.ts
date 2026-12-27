@@ -103,3 +103,18 @@ export const BotGroupStorageResult = lazyZodSchema(() =>
   })
 )
 export type BotGroupStorage = z.infer<typeof BotGroupStorageResult>
+
+export const BotGroupTokenUsageResult = lazyZodSchema(() =>
+  z.object({
+    tokens: z.number().int().nonnegative().nullable(),
+    partial: z.boolean(),
+    members: z.array(
+      z.object({
+        botId: z.string(),
+        tokens: z.number().int().nonnegative().nullable(),
+        partial: z.boolean()
+      })
+    )
+  })
+)
+export type BotGroupTokenUsage = z.infer<typeof BotGroupTokenUsageResult>

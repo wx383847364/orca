@@ -21,6 +21,7 @@ import { NavBarButton } from '../components/nav-bar/NavBarButton'
 import {
   BOTS_GROUP_ATTACHMENTS_RUNTIME_CAPABILITY,
   BOTS_GROUP_STORAGE_RUNTIME_CAPABILITY,
+  BOTS_GROUP_TOKENS_RUNTIME_CAPABILITY,
   BOTS_ITEMS_RUNTIME_CAPABILITY
 } from '../../../src/shared/bot-runtime-capabilities'
 import { MobileBotGroupItems } from './MobileBotGroupItems'
@@ -118,6 +119,7 @@ export function MobileBotGroupRoom({
   const [itemsOpen, setItemsOpen] = useState(false)
   const itemsOnPhone = useRouteCapability(BOTS_ITEMS_RUNTIME_CAPABILITY)
   const canReadStorage = useRouteCapability(BOTS_GROUP_STORAGE_RUNTIME_CAPABILITY)
+  const canReadTokens = useRouteCapability(BOTS_GROUP_TOKENS_RUNTIME_CAPABILITY)
   const takesPhotos = useRouteCapability(BOTS_GROUP_ATTACHMENTS_RUNTIME_CAPABILITY)
   const { working, prompts, report, updates } = useMobileBotGroupSessions()
   const transcript = useMobileBotGroupTranscript(
@@ -392,6 +394,7 @@ export function MobileBotGroupRoom({
           client={client}
           hostName={hostName}
           canReadStorage={canReadStorage}
+          canReadTokens={canReadTokens}
           onClose={() => setMenu(null)}
           onSaved={(saved) => {
             apply({ kind: 'group', group: botGroupRoom(saved, threads.threadId) })

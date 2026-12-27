@@ -12,6 +12,7 @@ import {
 import type { UsageStoreHost } from '../usage/usage-store-host'
 import { stopUsageScanWorker } from '../usage/scan-worker/usage-scan-worker-spawn'
 import type { UsageProviderKey } from '../../shared/backend/backend-service-contract'
+import { providerSessionTokenIds } from '../usage/host-usage-analytics'
 import type { ProviderApiSpend } from '../../shared/agent-usage/rate-limits/rate-limit-types'
 
 const rangeSchema = lazyZodSchema(() =>
@@ -207,6 +208,13 @@ export function createUsageService(host: UsageStoreHost) {
     }
     if (privileged && method === 'codexUsage:getAutomationRunUsage') {
       return stores.codexUsage.getAutomationRunUsage(automationSchema.parse(params))
+    }
+    // 来自群统计的精确会话 ID 仅通过主进程内部控制接口访问。
+    if (privileged && method === 'claudeUsage:getSessionTokenTotals') {
+      return stores.claudeUsage.getSessionTokenTotals(providerSessionTokenIds.parse(params))
+    }
+    if (privileged && method === 'codexUsage:getSessionTokenTotals') {
+      return stores.codexUsage.getSessionTokenTotals(providerSessionTokenIds.parse(params))
     }
     const handler = handlers.get(method)
     if (!handler) {

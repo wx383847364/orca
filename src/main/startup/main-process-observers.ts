@@ -268,7 +268,9 @@ export function startUsageBackend(usageWorktrees: UsageWorktreeHistory): {
   // Paired clients get a renderer's usage privileges, never the automation-only methods.
   provideHostUsageAnalytics(
     (call) => backend.callControl(BACKEND_PUBLIC_USAGE_METHOD, call),
-    () => app.getPath('userData')
+    () => app.getPath('userData'),
+    // 群用量查询只接受主进程发起的内部调用。
+    (method, ids) => backend.callControl(method, ids)
   )
   return {
     claudeUsage: backend.automationClient('claudeUsage'),

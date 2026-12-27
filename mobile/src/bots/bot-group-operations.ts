@@ -8,7 +8,8 @@ import {
 } from '../../../src/shared/bots/bot-group-schema'
 import {
   BotGroupReplyPosition,
-  BotGroupStorageResult
+  BotGroupStorageResult,
+  BotGroupTokenUsageResult
 } from '../../../src/shared/bots/bot-group-command-schemas'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
@@ -48,6 +49,15 @@ export const groupStorage = bindDeferredRpcOperation(
     acceptance: 'require-result-or-throw-message',
     barrier: 'after-caller-barrier',
     read: rpcResultVariant('group-storage', BotGroupStorageResult)
+  })
+)
+export const groupTokens = bindDeferredRpcOperation(
+  defineRpcOperation({
+    name: 'bot-groups.tokens',
+    method: 'bots.groups.tokens',
+    acceptance: 'require-result-or-throw-message',
+    barrier: 'after-caller-barrier',
+    read: rpcResultVariant('group-tokens', BotGroupTokenUsageResult)
   })
 )
 export const groupTurnRows = bindDeferredRpcOperation(
