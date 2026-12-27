@@ -1,6 +1,10 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { HostInstance } from 'react-native'
-import { BOTS_GROUPS_RUNTIME_CAPABILITY } from '../../../src/shared/bot-runtime-capabilities'
+import {
+  BOTS_GROUP_COPY_RUNTIME_CAPABILITY,
+  BOTS_GROUP_STORAGE_RUNTIME_CAPABILITY,
+  BOTS_GROUPS_RUNTIME_CAPABILITY
+} from '../../../src/shared/bot-runtime-capabilities'
 import type { BotGroup } from '../../../src/shared/bots/bot-group'
 import { ActionSheetModal } from '../components/sheets/ActionSheetModal'
 import { PullDownMenu } from '../components/nav-bar/PullDownMenu'
@@ -202,6 +206,14 @@ export function useMobileBotGroupEditor(controller: HostScreenController): Mobil
           bots={bots}
           client={editClient}
           hostName={editingHostName}
+          canReadStorage={
+            currentEditing.hostId === LOCAL_EXECUTION_HOST_ID &&
+            hostCapabilities?.includes(BOTS_GROUP_STORAGE_RUNTIME_CAPABILITY) === true
+          }
+          canCopyMembers={
+            currentEditing.hostId === LOCAL_EXECUTION_HOST_ID &&
+            hostCapabilities?.includes(BOTS_GROUP_COPY_RUNTIME_CAPABILITY) === true
+          }
           onClose={() => {
             if (currentEditing.ticket === editRequest.current) {
               setEditing(null)

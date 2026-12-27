@@ -1,6 +1,7 @@
-import { missingText } from './bot-group-pick-copy'
+import { BotGroupStorageSummary } from './BotGroupStorageSummary'
+import { BotGroupCopyOption, useBotGroupCopy } from './BotGroupCopyOption'
+import { missingText, suggestGroupName } from './bot-group-pick-copy'
 import { botErrorText } from './bot-presentation'
-import { translate } from '@/i18n/i18n'
 import { botRefKey } from '@/lib/bot-hosts'
 import { callBotGroupRpc } from '@/lib/bot-group-rpc'
 import { useTranslate } from '@/i18n/use-translate'
@@ -26,7 +27,6 @@ import { publishCreatedBotGroup } from '@/lib/bot-group-catalog-snapshot'
 import { refreshBotGroups } from '@/lib/bot-group-list'
 import { openCreatedBotGroup } from './create/bot-create-open'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
-import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import type { Bot } from '../../../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { BotGroupMemberHostGroup, BotGroupMemberRow } from './BotGroupMemberRow'
@@ -50,13 +50,13 @@ import {
 import {
   BOT_GROUP_NAME_MAX_LENGTH,
   botGroupMissing,
-  botGroupNameSuggestion,
   botGroupPickOrder,
   botGroupUnchanged
 } from '../../../../shared/bots/bot-group-pick'
 import { useBotGroupDelete } from './use-bot-group-delete'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 
+/** 管理现有群成员，或选择使用独立副本创建新群。 */
 export function BotGroupMembersDialog({
   dismissRef,
   group,
@@ -107,6 +107,7 @@ export function BotGroupMembersDialog({
   const order = botGroupPickOrder(savedKeys, selected)
   const picked = order.flatMap((key) => allBots.find((bot) => botRefKey(bot) === key) ?? [])
   const pickHosts = new Set(picked.map((bot) => bot.hostId))
+  const copy = useBotGroupCopy(group || pickHosts.size > 1 ? undefined : picked[0])
   // Bots on several computers make a room here, which needs one of this computer's own.
   const hostedHere = group ? group.hostId === LOCAL_EXECUTION_HOST_ID : pickHosts.size > 1
   const needsLocal =
@@ -173,8 +174,9 @@ export function BotGroupMembersDialog({
       />
     )
   }
+  /** 提交群名称和成员，同一份复制请求在网络重试时复用原 ID。 */
   const save = async () => {
-    if (saving || missing || unchanged) {
+    if (saving || missing || unchanged || copy.blocked) {
       return
     }
     setSaving(true)
@@ -196,7 +198,9 @@ export function BotGroupMembersDialog({
       const { group: saved } = await callBotGroupRpc<{ group: BotGroup }>(
         host,
         group ? 'bots.groups.update' : 'bots.groups.create',
-        group ? { groupId: group.id, revision: group.revision, ...roster } : roster
+        group
+          ? { groupId: group.id, revision: group.revision, ...roster }
+          : { ...roster, ...copy.requestFields(host.hostId, roster) }
       )
       await refreshBotGroups()
       onClose()
@@ -217,13 +221,15 @@ export function BotGroupMembersDialog({
       <Button
         size="sm"
         onClick={() => void save()}
-        disabled={saving || missing !== null || unchanged}
+        disabled={saving || missing !== null || unchanged || copy.blocked}
       >
         {saving
           ? t('bots.groups.saving', 'Saving…')
           : group
             ? t('bots.groups.save', 'Save')
-            : t('bots.groups.create', 'Create')}
+            : copy.enabled
+              ? t('bots.groups.createWithCopies', 'Create independent group')
+              : t('bots.groups.create', 'Create')}
       </Button>
     </>
   )
@@ -344,6 +350,8 @@ export function BotGroupMembersDialog({
           </p>
         ) : null}
       </div>
+      {group && <BotGroupStorageSummary group={group} bots={allBots} />}
+      <BotGroupCopyOption {...copy} disabled={saving} />
       {removedDefault ? (
         <p className="text-xs text-muted-foreground">
           {t(
@@ -395,19 +403,4 @@ export function BotGroupMembersDialog({
       <DialogContent {...groupDialogLayout(Boolean(group))}>{body}</DialogContent>
     </Dialog>
   )
-}
-
-/** The shared suggestion, in this client's words. */
-export function suggestGroupName(names: readonly string[]): string | null {
-  const suggestion = botGroupNameSuggestion(names)
-  if (!suggestion) {
-    return null
-  }
-  const text =
-    suggestion.key === 'suggestTwo'
-      ? translate('bots.groups.suggestTwo', '{{a}} & {{b}}', suggestion.values)
-      : suggestion.key === 'suggestThree'
-        ? translate('bots.groups.suggestThree', '{{a}}, {{b}} & {{c}}', suggestion.values)
-        : translate('bots.groups.suggestMore', '{{a}}, {{b}} & {{count}} more', suggestion.values)
-  return sliceAtCodeUnitLimit(text, BOT_GROUP_NAME_MAX_LENGTH)
 }

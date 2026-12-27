@@ -4,7 +4,6 @@ import type { z } from 'zod'
 import {
   botGroupRoomMembers,
   type BotGroup,
-  type BotGroupCreate,
   type BotGroupMember,
   type BotGroupUpdate
 } from '../../shared/bots/bot-group'
@@ -40,43 +39,6 @@ export function requireGroupBots(groups: BotGroupRuntime, ids: readonly string[]
     }
     return bot
   })
-}
-
-export async function createBotGroup(
-  groups: BotGroupRuntime,
-  input: z.infer<typeof BotGroupCreate>
-): Promise<BotGroup> {
-  const bots = requireGroupBots(groups, input.botIds)
-  const remoteMembers = await remote.resolveNewGroupRemoteMembers(groups, bots, input)
-  const id = randomUUID()
-  const permissions = newBotGroupSeatPermissions(groups.runtime)
-  const members = await startMembers(groups, bots, permissions)
-  let home: Awaited<ReturnType<typeof groups.runtime.bots.createGroupHome>> | null = null
-  try {
-    home = await groups.runtime.bots.createGroupHome(input.name, bots[0].agent)
-    const group: BotGroup = {
-      id,
-      name: input.name,
-      hostId: 'local',
-      revision: 1,
-      ...home,
-      members,
-      ...(remoteMembers.length > 0 ? { remoteMembers } : {}),
-      replyMode: { kind: 'bot', botId: bots[0].id },
-      createdAt: Date.now()
-    }
-    groups.store.put(group)
-    permissions.save()
-    groups.trackHomeFolderId?.(group.folderWorkspaceId)
-    groups.changed()
-    return group
-  } catch (error) {
-    await closeSessions(groups, members)
-    if (home) {
-      await removeBotGroupHome(groups.runtime, home).catch(() => undefined)
-    }
-    throw error
-  }
 }
 
 export async function updateBotGroup(

@@ -8,16 +8,18 @@ import {
 } from './bot-group-schema'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
-const GroupId = lazyZodSchema(() => z.object({ groupId: z.string().min(1) }))
+export const BotGroupId = lazyZodSchema(() => z.object({ groupId: z.string().min(1) }))
 /** A room in the group: one of its threads, or the original room when absent. */
-const Room = lazyZodSchema(() => GroupId.extend({ threadId: z.string().min(1).optional() }))
-const Revision = lazyZodSchema(() => GroupId.extend({ revision: z.number().int().positive() }))
+const Room = lazyZodSchema(() => BotGroupId.extend({ threadId: z.string().min(1).optional() }))
+const Revision = lazyZodSchema(() => BotGroupId.extend({ revision: z.number().int().positive() }))
 
 export const BotGroupCreate = lazyZodSchema(() =>
   z.object({
     name: BotNameSchema,
     botIds: z.array(z.string().min(1)).min(1).max(32),
     remoteBots: RemoteBots.optional(),
+    // 复制请求在界面重试时沿用同一个 ID。
+    copyRequestId: z.uuid().optional(),
     openTab: z.boolean().optional()
   })
 )
@@ -57,7 +59,7 @@ export const BotGroupUpdate = lazyZodSchema(() =>
 )
 
 export const BotGroupReorder = lazyZodSchema(() =>
-  GroupId.extend({ sidebarOrder: z.number().int().nonnegative() })
+  BotGroupId.extend({ sidebarOrder: z.number().int().nonnegative() })
 )
 
 export const BotGroupSend = lazyZodSchema(() =>
@@ -81,7 +83,7 @@ export const BotGroupStop = lazyZodSchema(() =>
 )
 
 export const BotGroupNewThread = lazyZodSchema(() =>
-  GroupId.extend({ openTab: z.boolean().optional() })
+  BotGroupId.extend({ openTab: z.boolean().optional() })
 )
 
 /** A thread named by hand. */
@@ -89,4 +91,15 @@ export const BotGroupRenameThread = lazyZodSchema(() =>
   Room.required({ threadId: true }).extend({ title: ThreadName })
 )
 
-export const BotGroupDelete = GroupId
+export const BotGroupDelete = BotGroupId
+
+export const BotGroupStorageResult = lazyZodSchema(() =>
+  z.object({
+    bytes: z.number().int().nonnegative().nullable(),
+    partial: z.boolean(),
+    members: z.array(
+      z.object({ botId: z.string(), bytes: z.number().int().nonnegative().nullable() })
+    )
+  })
+)
+export type BotGroupStorage = z.infer<typeof BotGroupStorageResult>

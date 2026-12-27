@@ -1,4 +1,14 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { scanLocalWorkspaceFolderSize } from '../workspaces/space-analysis/workspace-space-local-scan'
+import { createBotGroup } from './bot-group-create'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -15,7 +25,7 @@ import { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
 import { releaseBotHomeOwners } from '../runtime/workspaces/metadata/release-bot-home-owners'
 import * as botChatSession from './bot-chat-session'
 import { BotController } from './bot-controller'
-import { createBotGroup, deleteBotGroup } from './bot-group-membership'
+import { deleteBotGroup } from './bot-group-membership'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import { BotGroupStore } from './bot-group-store'
 import { localBotHomeFilesystem } from './bot-home'
@@ -27,6 +37,7 @@ import {
 import type { BotItemBotActor } from './bot-items-input'
 import { BotItemsStore } from './bot-items-store'
 import * as botMailChat from './bot-mail-chat'
+import { makeTestBot } from './bot.test-fixture'
 import { BotSalvageStore, salvageFileIo, salvageStoreFile } from './bot-memory-salvage-store'
 import { botOwnerOf } from './bot-workspace-place'
 import { teammateTabListKey } from './team-share/teammate-rules'
@@ -233,6 +244,131 @@ describe('bot deletion & group cleanup invariants', () => {
       createBotGroup(groupsRuntime, { name: 'Rollback Room', botIds: ['bot-1'] })
     ).rejects.toThrow('disk_full')
     expect(createdDir && existsSync(createdDir)).toBe(false)
+  })
+
+  // 同一个复制申请重试时复用成员，且原机器人的记忆没有泄露给副本。
+  it('reuses independent group copies and keeps the source memory out', async () => {
+    const botsRoot = mkTemp('orca-copy-group-')
+    const source = makeTestBot({
+      id: 'source',
+      name: 'Reviewer',
+      agent: 'codex',
+      folder: 'reviewer',
+      permissionMode: 'ask',
+      launch: { model: 'test-model' }
+    })
+    const sourceHome = join(botsRoot, source.folder)
+    mkdirSync(sourceHome)
+    writeFileSync(join(sourceHome, 'bot.json'), JSON.stringify({ id: source.id }))
+    writeFileSync(join(sourceHome, 'SOUL.md'), '# Reviewer\nReview changes independently.\n')
+    writeFileSync(join(sourceHome, 'MEMORY.md'), 'Existing private history')
+    const saved = new Map([[source.id, source]])
+    const store = stub<RuntimeStore>({
+      // 用记录映射模拟正常的保存和重读，覆盖复制位置的持久化依赖。
+      getBots: () => [...saved.values()],
+      saveBot: (bot: Bot) => saved.set(bot.id, bot),
+      removeBot: (bot: Bot) => saved.delete(bot.id),
+      updateFolderWorkspace: vi.fn(),
+      getProjectGroups: () => [{ id: 'pg-bots', name: 'Bots', parentPath: botsRoot }],
+      createProjectGroup: vi.fn(),
+      getFolderWorkspaces: () => [],
+      getRepos: () => [],
+      getSettings: () => ({ botsEnabled: true })
+    })
+    const controller = new BotController(
+      stub({
+        getStore: () => store,
+        botsRoot: () => botsRoot,
+        filesystem: localBotHomeFilesystem,
+        notifyBotsWritten: vi.fn(),
+        createFolderWorkspace: ({ folderPath }: { folderPath: string }) =>
+          Promise.resolve({ id: folderPath, folderPath }),
+        deleteFolderWorkspace: vi.fn(),
+        deleteBotAutomations: vi.fn()
+      })
+    )
+    const groupId = '47acd966-aabe-44a6-98f2-2f90a08fcadc'
+    const groupStore = new BotGroupStore(openDb())
+    const groupRuntime = stub<BotGroupRuntime>({
+      store: groupStore,
+      queues: new Map(),
+      changed: vi.fn(),
+      runtime: {
+        bots: controller,
+        deleteFolderWorkspace: vi.fn(),
+        requireStore: () => store,
+        botHomeDeps: {
+          botsRoot: () => botsRoot,
+          filesystem: localBotHomeFilesystem,
+          getStore: () => store
+        }
+      }
+    })
+    const startSession = vi
+      .spyOn(botChatSession, 'startBotSession')
+      .mockResolvedValue('new-session')
+    const input = { name: 'Copied team', botIds: [source.id], copyRequestId: groupId }
+    const [group, replay] = await Promise.all([
+      createBotGroup(groupRuntime, input),
+      createBotGroup(groupRuntime, input)
+    ])
+    expect(replay).toEqual(group)
+    expect(groupStore.get(groupId)).toEqual(group)
+    expect(startSession).toHaveBeenCalledTimes(1)
+    await expect(createBotGroup(groupRuntime, { ...input, name: 'Other team' })).rejects.toThrow(
+      'already used'
+    )
+    const copy = saved.get(group.members[0].botId)!
+    expect(saved.size).toBe(2)
+    expect(copy).toMatchObject({
+      name: 'Reviewer 2',
+      agent: 'codex',
+      permissionMode: 'ask',
+      launch: { model: 'test-model' },
+      chatSessionId: null
+    })
+    expect(copy.folder).not.toBe(source.folder)
+    expect(readFileSync(join(botsRoot, copy.folder, 'SOUL.md'), 'utf8')).toBe(
+      '# Reviewer\nReview changes independently.\n'
+    )
+    expect(readFileSync(join(botsRoot, copy.folder, 'MEMORY.md'), 'utf8')).not.toContain(
+      'Existing private history'
+    )
+    expect(saved.get(source.id)).toEqual(source)
+
+    const failedId = 'd7ffb6ff-2da1-4951-9d16-40d8e02d88a8'
+    vi.spyOn(botMailChat, 'closeMemberChat').mockResolvedValue(undefined)
+    // 模拟写群记录失败，已经分配的第二套副本应清理，之前写入的群和源成员应保留。
+    vi.spyOn(groupStore, 'put').mockImplementationOnce(() => {
+      throw new Error('disk_full')
+    })
+    await expect(
+      createBotGroup(groupRuntime, { ...input, copyRequestId: failedId })
+    ).rejects.toThrow('disk_full')
+    expect([...saved.keys()]).toEqual([source.id, copy.id])
+    expect(groupStore.list()).toEqual([group])
+  })
+
+  // 目录统计只读当前目录，符号链接所指文件以及不可读目录不会计入合计。
+  it('keeps workspace folder scans within the requested directory', async () => {
+    const root = mkTemp('orca-bot-storage-')
+    const home = join(root, 'home')
+    mkdirSync(home)
+    writeFileSync(join(root, 'outside'), Buffer.alloc(2_000_000))
+    writeFileSync(join(home, 'inside'), Buffer.alloc(50_000))
+    if (process.platform !== 'win32') {
+      symlinkSync(join(root, 'outside'), join(home, 'link'))
+      symlinkSync(home, join(root, 'root-link'), 'dir')
+      await expect(
+        scanLocalWorkspaceFolderSize(join(root, 'root-link'), new AbortController().signal)
+      ).resolves.toBeNull()
+    }
+    const size = await scanLocalWorkspaceFolderSize(home, new AbortController().signal)
+    expect(size).toBeGreaterThanOrEqual(50_000)
+    expect(size).toBeLessThan(100_000)
+    await expect(
+      scanLocalWorkspaceFolderSize(join(root, 'missing'), new AbortController().signal)
+    ).resolves.toBeNull()
   })
 
   it('releases handed-over vs created botOwner stamps safely for local, remote, and legacy callers', () => {

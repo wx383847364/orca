@@ -1,3 +1,4 @@
+import { translate } from '@/i18n/i18n'
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import { stubBots, stubServerBots } from '../../component-fixtures/fixture-bots'
 import { publishBots, setBotHostListing } from '@/lib/bot-catalog-snapshot'
@@ -5,6 +6,7 @@ import { createCompatibleRuntimeStatusResponse } from '@/runtime/rpc/testing/run
 import { mascotAvatar, type BotMascotId } from '../../../../shared/bot-avatar'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { BOTS_GROUP_COPY_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import { ConfirmationDialogProvider } from '../dismiss/confirmation/confirmation-dialog'
 import { BotGroupMembersDialog } from './BotGroupMembersDialog'
 import { Toaster } from '../ui/sonner'
@@ -80,7 +82,10 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 // Dev mode runs a fixture's interact twice; both share one run per dialog so their clicks never interleave.
 const runs = new WeakMap<Element, Promise<void>>()
 
-function interactOnceFor(pick: string, opts: { createWithoutHome?: boolean }): Promise<void> {
+type GroupFixtureOptions = { createWithoutHome?: boolean; copyMembers?: boolean }
+
+/** 为同一个对话框复用一次交互，避免开发模式同时操作两次。 */
+function interactOnceFor(pick: string, opts: GroupFixtureOptions): Promise<void> {
   const dialog = document.querySelector('[role="dialog"]')
   if (!dialog) {
     return Promise.resolve()
@@ -90,7 +95,8 @@ function interactOnceFor(pick: string, opts: { createWithoutHome?: boolean }): P
   return run
 }
 
-async function interactOnce(pick: string, opts: { createWithoutHome?: boolean }): Promise<void> {
+/** 按场景选中成员，独立建群场景还需验证勾选后提交文案切换。 */
+async function interactOnce(pick: string, opts: GroupFixtureOptions): Promise<void> {
   for (const name of pick.split('|')) {
     const row = [...document.querySelectorAll<HTMLElement>('[role="checkbox"]')].find((entry) =>
       entry.textContent?.includes(name)
@@ -98,7 +104,32 @@ async function interactOnce(pick: string, opts: { createWithoutHome?: boolean })
     row?.click()
     await pause(50)
   }
-  if (!opts.createWithoutHome) {
+  if (opts.copyMembers) {
+    const copy = document.querySelector<HTMLButtonElement>('#bot-group-copy-members')
+    if (!copy) {
+      throw new Error('The group copy option is missing for a compatible host.')
+    }
+    copy.click()
+    await pause(200)
+    if (
+      ![...document.querySelectorAll('button')].some(
+        // 按钮切换文案可以确认勾选被接受并进入独立群模式。
+        (button) =>
+          button.textContent?.trim() ===
+          translate('bots.groups.createWithCopies', 'Create independent group')
+      )
+    ) {
+      throw new Error(
+        `The group creation action did not switch to independent mode (checked=${copy.getAttribute('aria-checked')}; actions=${[
+          ...document.querySelectorAll('button')
+        ]
+          .slice(-5)
+          .map((button) => button.textContent)
+          .join(' | ')}).`
+      )
+    }
+  }
+  if (!opts.createWithoutHome && !opts.copyMembers) {
     return
   }
   const input = document.querySelector<HTMLInputElement>('#bot-group-name')
@@ -108,6 +139,9 @@ async function interactOnce(pick: string, opts: { createWithoutHome?: boolean })
   )
   input?.dispatchEvent(new Event('input', { bubbles: true }))
   await pause(50)
+  if (opts.copyMembers) {
+    return
+  }
   ;[...document.querySelectorAll<HTMLButtonElement>('button')]
     .find((button) => button.textContent === 'Create')
     ?.click()
@@ -132,7 +166,9 @@ function ClosingDialog(): React.JSX.Element {
   )
 }
 
-function scene(pick?: string, opts: { createWithoutHome?: boolean } = {}) {
+/** 复用同一组本地与远程成员数据，按场景模拟主机能力。 */
+function scene(pick?: string, opts: GroupFixtureOptions = {}) {
+  const workstationStatus = createCompatibleRuntimeStatusResponse('workstation').result
   return defineFixture({
     // A toast sits at the window's corner, so the toast scene shoots the whole window.
     width: opts.createWithoutHome ? 1280 : 560,
@@ -152,7 +188,20 @@ function scene(pick?: string, opts: { createWithoutHome?: boolean } = {}) {
       runtimeStatusByEnvironmentId: new Map([
         [
           'workstation',
-          { status: createCompatibleRuntimeStatusResponse('workstation').result, checkedAt: 1 }
+          {
+            status: {
+              ...workstationStatus,
+              ...(opts.copyMembers
+                ? {
+                    capabilities: [
+                      ...(workstationStatus.capabilities ?? []),
+                      BOTS_GROUP_COPY_RUNTIME_CAPABILITY
+                    ]
+                  }
+                : {})
+            },
+            checkedAt: 1
+          }
         ]
       ]),
       ...(opts.createWithoutHome ? { fetchFolderWorkspaces: async () => {} } : {})
@@ -195,3 +244,6 @@ export const acrossComputers = scene('Star 管家王|Workstation 管家')
 
 /** 5 · Two workstation bots: the group lives on the workstation, as before. */
 export const onlyWorkstation = scene('Workstation 管家|Nightly builds')
+
+/** 已更新的工作站可以用同机成员创建独立群。 */
+export const independentGroup = scene('Workstation 管家|Nightly builds', { copyMembers: true })

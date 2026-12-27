@@ -10,6 +10,7 @@ import {
   BotGroupRenameThread,
   BotGroupReorder
 } from '../../../../shared/bots/bot-group'
+import { BotGroupId } from '../../../../shared/bots/bot-group-command-schemas'
 import { discoverStoredBotGroups } from '../../../bots/bot-group-runtime-registry'
 import { loadBotSubsystems } from '../../construction/bot-subsystems-slot'
 import { loadOrchestrationDbClass } from '../../orchestration/db/orchestration-db-class'
@@ -116,6 +117,24 @@ export const BOT_GROUP_METHODS = [
       context.runtime.bots.assertEnabled()
       const groups = await botGroups(context.runtime)
       return groups.read(params)
+    }
+  }),
+  defineMethod({
+    name: 'bots.groups.storage',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: BotGroupId,
+    // 只在群主显式查看统计时读盘。群和成员路径由 Host 解析。
+    handler: async ({ groupId }, context) => {
+      assertBotGroupOwner(context)
+      context.runtime.bots.assertEnabled()
+      const groups = await botGroups(context.runtime)
+      const { readBotGroupStorage } = await import('../../../bots/bot-home-workspace')
+      return readBotGroupStorage(
+        groups.store.get(groupId),
+        context.runtime.bots.list(),
+        context.signal
+      )
     }
   }),
   defineMethod({

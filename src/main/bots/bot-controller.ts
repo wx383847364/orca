@@ -20,7 +20,6 @@ import { BOT_IMPORT_REPLY_FILE } from '../../shared/bots/bot-import'
 import { join } from 'node:path'
 import type { BotPictureRevision } from '../../shared/bot-avatar'
 import type { Bot } from '../../shared/bot-types'
-import { botFolderName } from '../../shared/bots/bot-folder-name'
 import { assertBotNameFree, freeBotName } from './bot-free-name'
 import { areHostBotsEnabled, assertHostBotsEnabled } from './access/bot-team-policy'
 import {
@@ -47,9 +46,14 @@ import {
   knownBotPicture,
   readBotHomePicture
 } from './avatars/bot-avatar-revision'
-import { allocateBotHome, makeBotsHome, type BotsHomeCreateInput } from './bot-home-allocation'
+import {
+  allocateBotHome,
+  allocateBotGroupHome,
+  type BotsHomeCreateInput
+} from './bot-home-allocation'
 import { withoutBotHandover } from './bot-side-chat-handover'
 import { suspendBotOwnSkillsSync } from './bot-own-skills-suspend'
+import { botMemberCopier } from './bot-group-member-copy'
 import { newBotRecord } from './bot-new-record'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import type { BotHomeOf } from '../../shared/bots/bot-home-of'
@@ -180,6 +184,9 @@ export class BotController {
     })
   }
 
+  /** 由创建独立群的流程复制成员，沿用 Bot 写入队列。 */
+  readonly copyGroupMember = botMemberCopier(this, () => this.deps, this.serialize.bind(this))
+
   readonly offers = botOfferCreation({
     queue: (work) => this.serialize(() => work(requireBotStore(this.deps.getStore()))),
     makeBot: (store, input, origin, checkpoint) => this.makeBot(store, input, origin, checkpoint),
@@ -208,19 +215,12 @@ export class BotController {
     return bot
   }
 
-  /** A hidden home for a bot group, made as a bot's is: `<bots root>/group-<slug>` in Bots. */
+  /** 通过同一分配队列为群创建目录。 */
   createGroupHome(name: string, agent: Bot['agent']) {
     return this.serialize(() =>
-      makeBotsHome(
-        this.deps,
-        requireBotStore(this.deps.getStore()),
-        `group-${botFolderName(name)}`,
-        name,
-        agent
-      )
+      allocateBotGroupHome(this.deps, requireBotStore(this.deps.getStore()), name, agent)
     )
   }
-
   /** A function reads the bot as saved, inside the queue, so a concurrent edit is not lost. */
   update(botId: string, edit: BotEdit): Promise<Bot> {
     return this.serialize(async () => {

@@ -1,3 +1,4 @@
+import { botFolderName } from '../../shared/bots/bot-folder-name'
 import type { Bot } from '../../shared/bot-types'
 import { proposalSoul } from '../../shared/bots/bot-proposal'
 import { botTemplate } from '../../shared/bots/bot-templates'
@@ -12,21 +13,33 @@ export type HomeStore = Required<Pick<RuntimeStore, 'getProjectGroups' | 'create
 type HomeRecord = { folder: string; folderWorkspaceId: string }
 type HomeDeps = Pick<BotControllerDependencies, 'botsRoot' | 'filesystem' | 'createFolderWorkspace'>
 
+/** 为新机器人分配独立目录，复制群成员时用原角色说明初始化。 */
 export async function allocateBotHome(
   deps: HomeDeps,
   store: HomeStore,
   draft: Omit<Bot, 'folder' | 'folderWorkspaceId'>,
   input: BotCreateParams,
-  checkpoint?: BotAllocationCheckpoint
+  checkpoint?: BotAllocationCheckpoint,
+  copiedSoul?: string
 ): Promise<HomeRecord> {
   const { name, agent, id, templateId } = draft
   const slug = templateBotFolderName(name, botTemplate(templateId), input.templateNameShown)
   const folder = checkpoint ? `${slug}-${id}` : slug
   await checkpoint?.({ ...draft, folder, folderWorkspaceId: id })
-  const soul = input.seed ? proposalSoul(name, input.seed) : undefined
+  const soul = copiedSoul ?? (input.seed ? proposalSoul(name, input.seed) : undefined)
   const fill = (path: string, folder: string) =>
     writeBotHome(deps.filesystem, path, { ...draft, folder, folderWorkspaceId: '' }, soul)
   return makeBotsHome(deps, store, folder, name, agent, fill, Boolean(checkpoint))
+}
+
+/** 用群名占用群目录，沿用 Bot 目录的冲突检查和失败清理。 */
+export function allocateBotGroupHome(
+  deps: HomeDeps,
+  store: HomeStore,
+  name: string,
+  agent: Bot['agent']
+): Promise<HomeRecord> {
+  return makeBotsHome(deps, store, `group-${botFolderName(name)}`, name, agent)
 }
 
 /** How every home in the hidden Bots group is made, a bot's own or one shared with this account: its

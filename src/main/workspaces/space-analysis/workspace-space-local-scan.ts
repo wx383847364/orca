@@ -81,6 +81,20 @@ async function scanLocalEntry(
   })
 }
 
+/** 复用工作区的扫描器统计目录逻辑大小。扫描中断或不完整时返回未知。 */
+export async function scanLocalWorkspaceFolderSize(
+  path: string,
+  signal: AbortSignal
+): Promise<number | null> {
+  try {
+    const root = await scanLocalEntry(path, '', logicalBytes, signal)
+    return root.kind === 'directory' && root.skippedEntryCount === 0 ? root.sizeBytes : null
+  } catch {
+    // 文件夹不可读、离线或达到时间上限。上层展示未知，避免当成 0 B。
+    return null
+  }
+}
+
 async function scanLocalTopLevelEntry(
   entryPath: string,
   name: string,

@@ -7194,7 +7194,15 @@
       "correctMention": "Correct mention",
       "unavailableBot": "Unavailable bot",
       "allBotsCount": "All bots · {{count}}",
-      "mentionedCount": "{{count}} mentioned"
+      "mentionedCount": "{{count}} mentioned",
+      "createWithCopies": "Create independent group",
+      "copyMembers": "Create copies of the selected bots",
+      "copyMembersDetail": "Each copy starts with its own folder and empty history.",
+      "storageUnavailable": "Folder size unavailable",
+      "storageMeasuring": "Measuring folders…",
+      "storageMeasure": "Measure folder usage",
+      "storageBytes": "Folder size: {{size}}",
+      "storagePartial": "Some folders could not be measured on this computer."
     },
     "templates": {
       "title": "Bot templates",

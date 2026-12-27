@@ -189,6 +189,8 @@ export const BotSchema = lazyZodSchema(() =>
     // A malformed value reads as unset rather than losing the whole bot.
     launch: BotLaunchSchema.optional().catch(undefined),
     notifications: BotNotificationsSchema,
+    // 同一个独立群的创建重试可认领已保存的成员。
+    copiedForGroup: z.object({ groupId: z.uuid(), sourceBotId: z.string() }).optional(),
     members: z.array(BotMemberSchema).max(BOT_MAX_MEMBERS),
     shares: BotSharesSchema.optional().catch(undefined), // Orca accounts and invites; members: Slack/GitHub/Linear-only
     /** The first of slackApps, kept for readers that know one workspace (older Orcas, the phone). */

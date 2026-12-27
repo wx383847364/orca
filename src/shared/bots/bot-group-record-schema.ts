@@ -123,6 +123,8 @@ export const BotGroupSchema = lazyZodSchema(() =>
     formerSessionIds: FormerSessionIds,
     threads: z.array(BotGroupThreadSchema).optional(),
     replyMode: BotGroupReplyMode,
+    // 保存首次请求参数，群聊改名或改成员后仍能识别重试。
+    copiedFrom: z.object({ name: BotNameSchema, botIds: z.array(z.string()) }).optional(),
     /** Listed beside the record, never in it: its place in the sidebar, set by a drag. */
     sidebarOrder: z.number().int().nonnegative().optional(),
     /** Listed beside the record, never in it. Older hosts list neither. */

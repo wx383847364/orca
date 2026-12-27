@@ -1,3 +1,4 @@
+import { createBotGroup } from './bot-group-create'
 import type { z } from 'zod'
 import type { BotGroupRead, BotGroupTurnRows } from '../../shared/bots/bot-group-command-schemas'
 import type {
@@ -25,7 +26,6 @@ import {
 } from './bot-group-stopped-turn'
 import { retryBotGroupRecovery } from './bot-group-recovery'
 import {
-  createBotGroup,
   createBotGroupThread,
   deleteBotGroup,
   removeBotFromGroups,

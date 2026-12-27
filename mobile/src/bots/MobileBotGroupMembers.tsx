@@ -1,8 +1,11 @@
+import { MobileBotGroupStorage } from './MobileBotGroupStorage'
 import type { ExecutionHostId } from '../../../src/shared/execution-host/execution-host'
 import { botFailureMessage, botFailureOutdatedPeer } from './core/bot-failure-message'
 import { HostUpdateNotice } from '../host-update-notice/HostUpdateNotice'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { randomV4Uuid } from '../platform/random-v4-uuid'
+import { SwitchRow } from '../host-screen/workspace-options/workspace-option-rows'
 import { Pressable, Text, View } from 'react-native'
 import { Check, Users } from 'lucide-react-native'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
@@ -37,6 +40,8 @@ export function MobileBotGroupMembers({
   client,
   place,
   hostName,
+  canCopyMembers = false,
+  canReadStorage = false,
   onClose,
   onSaved
 }: {
@@ -46,6 +51,8 @@ export function MobileBotGroupMembers({
   place: { pairedHostId: string; executionHost?: ExecutionHostId }
   /** The computer the group runs on, which its own bots are on. */
   hostName: string
+  canCopyMembers?: boolean
+  canReadStorage?: boolean
   onClose: () => void
   onSaved: (group: BotGroup) => void
 }) {
@@ -58,6 +65,9 @@ export function MobileBotGroupMembers({
   )
   const [name, setName] = useState(group?.name ?? '')
   const [busy, setBusy] = useState(false)
+  const [copyMembers, setCopyMembers] = useState(false)
+  const copyRequest = useRef<{ selection: string; id: string } | null>(null)
+  const copyBlocked = copyMembers && !canCopyMembers
   const [error, setError] = useState<string | null>(null)
   const [outdatedPeer, setOutdatedPeer] = useState<string | null>(null)
   const purposes = useBotPurposes(client, place.pairedHostId, place.executionHost)
@@ -98,13 +108,20 @@ export function MobileBotGroupMembers({
       current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
     )
   }
+  /** 保存群成员选择，重发相同的独立群申请不会再创建一组副本。 */
   const save = async () => {
-    if (busy || missing || unchanged) {
+    if (busy || missing || unchanged || copyBlocked) {
       return
     }
     setBusy(true)
     const botIds = picked.map((bot) => bot.id)
     try {
+      if (copyMembers) {
+        const selection = JSON.stringify([name.trim(), botIds])
+        if (copyRequest.current?.selection !== selection) {
+          copyRequest.current = { selection, id: randomV4Uuid() }
+        }
+      }
       const result = group
         ? groupUpdate.interpret(
             await groupUpdate.request(client, {
@@ -114,7 +131,13 @@ export function MobileBotGroupMembers({
               botIds
             })
           )
-        : groupCreate.interpret(await groupCreate.request(client, { name: name.trim(), botIds }))
+        : groupCreate.interpret(
+            await groupCreate.request(client, {
+              name: name.trim(),
+              botIds,
+              ...(copyMembers ? { copyRequestId: copyRequest.current?.id } : {})
+            })
+          )
       onSaved(result.group)
     } catch (error) {
       setError(botFailureMessage(error) ?? String(error))
@@ -143,9 +166,13 @@ export function MobileBotGroupMembers({
           disabled: busy
         }}
         trailing={{
-          label: group ? t('bots.groups.save', 'Save') : t('bots.groups.create', 'Create'),
+          label: group
+            ? t('bots.groups.save', 'Save')
+            : copyMembers
+              ? t('bots.groups.createWithCopies', 'Create independent group')
+              : t('bots.groups.create', 'Create'),
           onPress: () => void save(),
-          disabled: missing !== null || unchanged,
+          disabled: missing !== null || unchanged || copyBlocked,
           busy
         }}
       />
@@ -185,6 +212,20 @@ export function MobileBotGroupMembers({
           </Pressable>
         ) : null}
       </View>
+      {!group && (canCopyMembers || copyMembers) ? (
+        <ListGroup>
+          <SwitchRow
+            label={t('bots.groups.copyMembers', 'Create copies of the selected bots')}
+            detail={t(
+              'bots.groups.copyMembersDetail',
+              'Each copy starts with its own folder and empty history.'
+            )}
+            value={copyMembers}
+            disabled={busy}
+            onChange={setCopyMembers}
+          />
+        </ListGroup>
+      ) : null}
       <ListGroup separatorInset={LIST_FACE_INSET}>
         {bots.map((bot) => {
           const checked = selected.includes(bot.id)
@@ -238,6 +279,9 @@ export function MobileBotGroupMembers({
             )}
           </SettingsNote>
         </View>
+      ) : null}
+      {group && canReadStorage ? (
+        <MobileBotGroupStorage group={group} bots={bots} client={client} />
       ) : null}
       {missing ? <SettingsNote>{missing}</SettingsNote> : null}
       {defaultId && !selected.includes(defaultId) ? (

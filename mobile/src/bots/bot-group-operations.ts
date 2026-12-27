@@ -6,7 +6,10 @@ import {
   BotGroupMessageSchema,
   BotGroupPostedReplySchema
 } from '../../../src/shared/bots/bot-group-schema'
-import { BotGroupReplyPosition } from '../../../src/shared/bots/bot-group-command-schemas'
+import {
+  BotGroupReplyPosition,
+  BotGroupStorageResult
+} from '../../../src/shared/bots/bot-group-command-schemas'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 
@@ -36,6 +39,15 @@ export const groupRead = bindDeferredRpcOperation(
         hasEarlier: z.boolean()
       })
     )
+  })
+)
+export const groupStorage = bindDeferredRpcOperation(
+  defineRpcOperation({
+    name: 'bot-groups.storage',
+    method: 'bots.groups.storage',
+    acceptance: 'require-result-or-throw-message',
+    barrier: 'after-caller-barrier',
+    read: rpcResultVariant('group-storage', BotGroupStorageResult)
   })
 )
 export const groupTurnRows = bindDeferredRpcOperation(

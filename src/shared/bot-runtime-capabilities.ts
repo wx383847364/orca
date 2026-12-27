@@ -5,6 +5,8 @@ export const BOTS_MOBILE_RUNTIME_CAPABILITY = 'bots.mobile.v1' as const
 export const BOTS_CREATE_RUNTIME_CAPABILITY = 'bots.create.v1' as const
 
 export const BOTS_GROUPS_RUNTIME_CAPABILITY = 'bots.groups.v1' as const
+export const BOTS_GROUP_COPY_RUNTIME_CAPABILITY = 'bots.groups.copy-members.v1' as const
+export const BOTS_GROUP_STORAGE_RUNTIME_CAPABILITY = 'bots.groups.storage.v1' as const
 
 // Host signs a bot in to its apps for any device (bots.tools.signIn.*); an older host has no way to from a phone or paired desktop.
 export const BOTS_TOOLS_OWNED_SIGN_IN_RUNTIME_CAPABILITY = 'bots.tools.owned-sign-in.v1' as const
@@ -183,6 +185,8 @@ export const BOTS_TIDY_UP_TIME_RUNTIME_CAPABILITY = 'bots.tidy-up-time.v1' as co
 
 export const BOT_RUNTIME_CAPABILITIES = [
   BOTS_GROUPS_RUNTIME_CAPABILITY,
+  BOTS_GROUP_COPY_RUNTIME_CAPABILITY,
+  BOTS_GROUP_STORAGE_RUNTIME_CAPABILITY,
   BOTS_GROUP_ATTACHMENTS_RUNTIME_CAPABILITY,
   BOTS_GROUP_COMPACT_RUNTIME_CAPABILITY,
   BOTS_MOBILE_RUNTIME_CAPABILITY,
